@@ -73,6 +73,56 @@ class VectorStoreSettings:
 class RetrievalSettings:
     top_k: int
     min_score: float
+    followup_context_turns: int
+
+
+@dataclass(frozen=True)
+class LlmSettings:
+    provider: str
+    base_url: str
+    model: str
+    temperature: float
+    max_tokens: int
+    stream: bool
+    memory_turns: int
+    timeout_seconds: float
+    keep_alive: str
+
+
+@dataclass(frozen=True)
+class SttSettings:
+    model_name: str
+    compute_type_cpu: str
+    compute_type_cuda: str
+    device: str
+    language: str
+    vad_filter: bool
+    beam_size: int
+    vad_min_silence_ms: int
+    download_dir: Path
+    sample_rate: int
+    max_record_seconds: int
+
+
+@dataclass(frozen=True)
+class TtsSettings:
+    voice: str
+    voice_dir: Path
+    runtime_dir: Path
+    sample_rate: int
+    length_scale: float
+    sentence_silence_ms: int
+    piper_release: str
+
+
+@dataclass(frozen=True)
+class ServerSettings:
+    host: str
+    port: int
+    cors_origins: tuple[str, ...]
+    cors_allow_credentials: bool
+    max_upload_bytes: int
+    warm_models: bool
 
 
 @dataclass(frozen=True)
@@ -84,6 +134,10 @@ class Settings:
     embeddings: EmbeddingSettings
     vector_store: VectorStoreSettings
     retrieval: RetrievalSettings
+    llm: LlmSettings
+    stt: SttSettings
+    tts: TtsSettings
+    server: ServerSettings
     raw: dict[str, Any]
     project_root: Path
 
@@ -109,6 +163,10 @@ def load_settings(config_path: Path | None = None) -> Settings:
     embed_raw = raw.get("embeddings", {})
     store_raw = raw.get("vector_store", {})
     retrieval_raw = raw.get("retrieval", {})
+    llm_raw = raw.get("llm", {})
+    stt_raw = raw.get("stt", {})
+    tts_raw = raw.get("tts", {})
+    server_raw = raw.get("server", {})
 
     phones = tuple(str(item) for item in company_raw.get("contact_phones", []))
     hosts = tuple(str(item).lower() for item in scrape_raw.get("allowed_hosts", []))
@@ -161,8 +219,50 @@ def load_settings(config_path: Path | None = None) -> Settings:
             distance=str(store_raw.get("distance", "cosine")),
         ),
         retrieval=RetrievalSettings(
-            top_k=int(retrieval_raw.get("top_k", 5)),
-            min_score=float(retrieval_raw.get("min_score", 0.35)),
+            top_k=int(retrieval_raw.get("top_k", 4)),
+            min_score=float(retrieval_raw.get("min_score", 0.55)),
+            followup_context_turns=int(retrieval_raw.get("followup_context_turns", 2)),
+        ),
+        llm=LlmSettings(
+            provider=str(llm_raw.get("provider", "ollama")),
+            base_url=str(llm_raw.get("base_url", "http://127.0.0.1:11434")).rstrip("/"),
+            model=str(llm_raw.get("model", "qwen2.5:3b-instruct")),
+            temperature=float(llm_raw.get("temperature", 0.2)),
+            max_tokens=int(llm_raw.get("max_tokens", 220)),
+            stream=bool(llm_raw.get("stream", True)),
+            memory_turns=int(llm_raw.get("memory_turns", 4)),
+            timeout_seconds=float(llm_raw.get("timeout_seconds", 120)),
+            keep_alive=str(llm_raw.get("keep_alive", "10m")),
+        ),
+        stt=SttSettings(
+            model_name=str(stt_raw.get("model_name", "small.en")),
+            compute_type_cpu=str(stt_raw.get("compute_type_cpu", "int8")),
+            compute_type_cuda=str(stt_raw.get("compute_type_cuda", "float16")),
+            device=str(stt_raw.get("device", "auto")),
+            language=str(stt_raw.get("language", "en")),
+            vad_filter=bool(stt_raw.get("vad_filter", True)),
+            beam_size=int(stt_raw.get("beam_size", 1)),
+            vad_min_silence_ms=int(stt_raw.get("vad_min_silence_ms", 400)),
+            download_dir=_as_path(str(stt_raw.get("download_dir", "models/whisper")), root),
+            sample_rate=int(stt_raw.get("sample_rate", 16000)),
+            max_record_seconds=int(stt_raw.get("max_record_seconds", 20)),
+        ),
+        tts=TtsSettings(
+            voice=str(tts_raw.get("voice", "en_US-ljspeech-medium")),
+            voice_dir=_as_path(str(tts_raw.get("voice_dir", "models/piper")), root),
+            runtime_dir=_as_path(str(tts_raw.get("runtime_dir", "models/piper/runtime")), root),
+            sample_rate=int(tts_raw.get("sample_rate", 22050)),
+            length_scale=float(tts_raw.get("length_scale", 1.0)),
+            sentence_silence_ms=int(tts_raw.get("sentence_silence_ms", 180)),
+            piper_release=str(tts_raw.get("piper_release", "2023.11.14-2")),
+        ),
+        server=ServerSettings(
+            host=str(server_raw.get("host", "127.0.0.1")),
+            port=int(server_raw.get("port", 8000)),
+            cors_origins=tuple(str(item) for item in server_raw.get("cors_origins", ["*"])),
+            cors_allow_credentials=bool(server_raw.get("cors_allow_credentials", False)),
+            max_upload_bytes=int(server_raw.get("max_upload_bytes", 15_000_000)),
+            warm_models=bool(server_raw.get("warm_models", True)),
         ),
         raw=raw,
         project_root=root,

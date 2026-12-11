@@ -1,5 +1,6 @@
-# Phase 1 dependencies, pinned for reproducible local installs.
-# Later phases will add FastAPI, faster-whisper, and Piper packages.
+# Pinned dependencies for the local assistant.
+# Phase 2 talks to Ollama over HTTP with requests.
+# FastAPI serves the local web interface.
 requests==2.34.2
 trafilatura==2.4.0
 beautifulsoup4==4.15.0
@@ -15,3 +16,11 @@ numpy==2.5.5
 # On a machine with an NVIDIA GPU, replace it with the CUDA build after installing:
 #   python -m pip install --upgrade torch==2.15.0 --index-url https://download.pytorch.org/whl/cu132
 torch==2.15.0
+faster-whisper==1.2.1
+# faster-whisper 1.2.1 passes metadata_errors to PyAV, which 19.x removed.
+av==18.1.1
+soundfile==0.14.0
+sounddevice==0.5.6
+fastapi==0.167.0
+uvicorn==0.56.0
+python-multipart==0.0.34

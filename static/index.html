@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Neutrotex Assistant</title>
+  <link rel="stylesheet" href="/static/styles.css">
+</head>
+<body>
+  <main class="shell">
+    <header>
+      <p class="eyebrow">Neutrotex</p>
+      <h1>Ask about the company</h1>
+      <p class="lede">Hold the button to speak, or type a question. Answers come from Neutrotex company information.</p>
+    </header>
+
+    <section id="transcript" class="transcript" aria-live="polite"></section>
+
+    <p id="status" class="status" hidden>Thinking...</p>
+
+    <form id="text-form" class="text-form">
+      <label class="sr-only" for="question">Question</label>
+      <input id="question" name="question" type="text" autocomplete="off" placeholder="Type a question">
+      <button id="ask-button" type="submit">Ask</button>
+    </form>
+
+    <button id="talk-button" class="talk" type="button">Hold to talk</button>
+    <p class="hint">Release the button when you finish speaking.</p>
+  </main>
+  <script src="/static/app.js"></script>
+</body>
+</html>

@@ -76,9 +76,12 @@ vector_store:
   distance: cosine
 
 retrieval:
-  top_k: 5
-  # Phase 2 will use a relevance threshold; stored here so all settings stay in this file.
-  min_score: 0.35
+  # Number of chunks passed to the language model.
+  top_k: 4
+  # Skip the language model when the best cosine similarity is below this value.
+  min_score: 0.55
+  # Previous user turns added to a short follow-up so retrieval can resolve pronouns.
+  followup_context_turns: 2
 
 llm:
   provider: ollama
@@ -88,6 +91,8 @@ llm:
   max_tokens: 220
   stream: true
   memory_turns: 4
+  timeout_seconds: 120
+  keep_alive: 10m
 
 stt:
   model_name: small.en
@@ -96,14 +101,27 @@ stt:
   device: auto
   language: en
   vad_filter: true
+  beam_size: 1
+  vad_min_silence_ms: 400
+  download_dir: models/whisper
+  sample_rate: 16000
+  max_record_seconds: 20
 
 tts:
-  voice: en_US-lessac-medium
+  # Public-domain LJSpeech voice. lessac is avoided because its training license is research-only.
+  voice: en_US-ljspeech-medium
   voice_dir: models/piper
+  runtime_dir: models/piper/runtime
   sample_rate: 22050
+  length_scale: 1.0
+  sentence_silence_ms: 180
+  piper_release: "2023.11.14-2"
 
 server:
   host: 127.0.0.1
   port: 8000
   cors_origins:
     - "*"
+  cors_allow_credentials: false
+  max_upload_bytes: 15000000
+  warm_models: true
