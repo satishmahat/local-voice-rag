@@ -1,0 +1,109 @@
+# All runtime settings for the local Neutrotex assistant.
+# Paths are relative to the project root unless absolute.
+
+company:
+  name: Neutrotex
+  contact_email: info@neutrotex.com
+  contact_phones:
+    - "+977 9851364187"
+    - "+977-9768541217"
+  fallback_contact: info@neutrotex.com
+
+paths:
+  data_dir: data
+  extra_dir: data/extra
+  raw_dir: data/raw
+  chroma_dir: data/chroma
+  logs_dir: data/logs
+
+scrape:
+  start_url: https://neutrotex.com/
+  allowed_hosts:
+    - neutrotex.com
+    - www.neutrotex.com
+  sitemap_url: https://neutrotex.com/sitemap.xml
+  user_agent: "NeutrotexLocalAssistant/1.0 (local knowledge base; contact info@neutrotex.com)"
+  request_timeout_seconds: 20
+  delay_seconds: 1.0
+  max_pages: 100
+  max_response_bytes: 5000000
+  min_text_chars: 80
+  # Use Playwright only when extracted text is shorter than this and the page looks script-rendered.
+  playwright_fallback: true
+  playwright_min_text_chars: 120
+  include_blog: true
+  include_portfolio: true
+  skip_extensions:
+    - .pdf
+    - .png
+    - .jpg
+    - .jpeg
+    - .gif
+    - .webp
+    - .svg
+    - .ico
+    - .css
+    - .js
+    - .map
+    - .zip
+    - .mp4
+    - .mp3
+    - .woff
+    - .woff2
+    - .ttf
+    - .eot
+    - .xml
+    - .json
+    - .txt
+    - .md
+
+chunking:
+  chunk_size_tokens: 480
+  chunk_overlap_tokens: 50
+  min_chunk_chars: 40
+
+embeddings:
+  model_name: BAAI/bge-small-en-v1.5
+  cache_dir: models/embeddings
+  # BGE retrieval models expect this prefix on queries, not on stored passages.
+  query_prefix: "Represent this sentence for searching relevant passages: "
+  batch_size: 32
+  normalize: true
+  device: auto  # auto | cpu | cuda
+
+vector_store:
+  collection_name: neutrotex_kb
+  distance: cosine
+
+retrieval:
+  top_k: 5
+  # Phase 2 will use a relevance threshold; stored here so all settings stay in this file.
+  min_score: 0.35
+
+llm:
+  provider: ollama
+  base_url: http://127.0.0.1:11434
+  model: qwen2.5:3b-instruct
+  temperature: 0.2
+  max_tokens: 220
+  stream: true
+  memory_turns: 4
+
+stt:
+  model_name: small.en
+  compute_type_cpu: int8
+  compute_type_cuda: float16
+  device: auto
+  language: en
+  vad_filter: true
+
+tts:
+  voice: en_US-lessac-medium
+  voice_dir: models/piper
+  sample_rate: 22050
+
+server:
+  host: 127.0.0.1
+  port: 8000
+  cors_origins:
+    - "*"

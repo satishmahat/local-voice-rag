@@ -1,0 +1,17 @@
+# Phase 1 dependencies, pinned for reproducible local installs.
+# Later phases will add FastAPI, faster-whisper, and Piper packages.
+requests==2.34.2
+trafilatura==2.4.0
+beautifulsoup4==4.15.0
+playwright==1.66.0
+pypdf==7.3.1
+PyYAML==6.0.4
+sentence-transformers==6.3.0
+chromadb==1.5.9
+onnxruntime==1.32.0
+tokenizers==0.23.3
+numpy==2.5.5
+# Windows PyPI wheels are CPU-only. The CPU build still runs everywhere.
+# On a machine with an NVIDIA GPU, replace it with the CUDA build after installing:
+#   python -m pip install --upgrade torch==2.15.0 --index-url https://download.pytorch.org/whl/cu132
+torch==2.15.0
