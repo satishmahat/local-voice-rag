@@ -1,5 +1,7 @@
-# All runtime settings for the local Neutrotex assistant.
+# All runtime settings for the local company assistant.
 # Paths are relative to the project root unless absolute.
+# The company block and crawl URLs below are the Neutrotex sample.
+# Change them to use this project with another company website.
 
 company:
   name: Neutrotex
@@ -116,6 +118,13 @@ tts:
   length_scale: 1.0
   sentence_silence_ms: 180
   piper_release: "2023.11.14-2"
+
+logging:
+  enabled: true
+  filename: queries.jsonl
+
+evaluation:
+  questions_file: eval/questions.yaml
 
 server:
   host: 127.0.0.1

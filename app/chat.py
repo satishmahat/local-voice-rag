@@ -4,10 +4,12 @@ from __future__ import annotations
 
 import argparse
 import sys
+import time
 
 from app.config import load_settings
 from app.llm import LlmError
 from app.qa import Conversation
+from app.query_log import log_answer
 
 
 def configure_stdout() -> None:
@@ -30,6 +32,7 @@ def print_sources(result_sources: list) -> None:
 def ask_once(conversation: Conversation, question: str, show_sources: bool) -> None:
     print("Assistant: ", end="", flush=True)
     streamed: list[str] = []
+    started = time.perf_counter()
 
     def on_token(piece: str) -> None:
         streamed.append(piece)
@@ -42,10 +45,17 @@ def ask_once(conversation: Conversation, question: str, show_sources: bool) -> N
     if show_sources:
         print_sources(result.sources)
         print(f"Best score: {result.best_score:.3f}")
+    log_answer(
+        conversation.settings,
+        result,
+        question=question,
+        channel="chat",
+        latency={"total_seconds": round(time.perf_counter() - started, 3)},
+    )
 
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
-    parser = argparse.ArgumentParser(description="Ask the local Neutrotex assistant text questions.")
+    parser = argparse.ArgumentParser(description="Ask the local company assistant text questions.")
     parser.add_argument("--question", action="append", default=[], help="Ask one question and exit. Repeat for a follow-up.")
     parser.add_argument("--hide-sources", action="store_true", help="Do not print retrieved sources.")
     return parser.parse_args(argv)
@@ -72,7 +82,7 @@ def main(argv: list[str] | None = None) -> int:
             return 1
         return 0
 
-    print("Neutrotex assistant. Type a question, or /reset, /quit.")
+    print(f"{settings.company.name} assistant. Type a question, or /reset, /quit.")
     while True:
         try:
             question = input("You: ").strip()

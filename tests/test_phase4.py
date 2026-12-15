@@ -30,7 +30,7 @@ class Phase4Tests(unittest.TestCase):
     def test_frontend_script_uses_relative_api_paths(self) -> None:
         response = self.client.get("/static/app.js")
         self.assertEqual(response.status_code, 200)
-        self.assertIn("NEUTROTEX_API_BASE", response.text)
+        self.assertIn("ASSISTANT_API_BASE", response.text)
         self.assertNotIn("localhost", response.text)
         self.assertNotIn("127.0.0.1", response.text)
 

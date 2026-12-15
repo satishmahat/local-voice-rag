@@ -27,6 +27,7 @@ from app.config import Settings, load_settings
 from app.ingest import build_knowledge_base
 from app.llm import LlmError
 from app.qa import Conversation
+from app.query_log import log_answer, log_query
 from app.retrieve import RetrievedChunk
 from app.stt import load_whisper, transcribe_audio
 from app.tts import ensure_piper_runtime, ensure_voice, synthesize_sentence
@@ -88,18 +89,34 @@ def unique_sources(chunks: list[RetrievedChunk]) -> list[dict[str, str]]:
     return sources
 
 
-def stream_answer(conversation: Conversation, question: str, transcript: str | None = None) -> Iterator[str]:
+def stream_answer(
+    conversation: Conversation,
+    question: str,
+    transcript: str | None = None,
+    channel: str = "web-text",
+    session_id: str = "",
+    stt_seconds: float | None = None,
+    started_at: float | None = None,
+) -> Iterator[str]:
     """Yield newline-delimited JSON events, including sentence audio as it is ready."""
     settings = conversation.settings
     events: queue.Queue[dict[str, Any] | None] = queue.Queue()
+    started = started_at if started_at is not None else time.perf_counter()
+    tts_seconds = 0.0
+    first_audio_seconds: float | None = None
     if transcript is not None:
         yield json.dumps({"type": "transcript", "text": transcript}) + "\n"
 
     def on_sentence(sentence: str) -> None:
+        nonlocal tts_seconds, first_audio_seconds
+        tts_started = time.perf_counter()
         with TTS_LOCK:
             audio = synthesize_sentence(settings, sentence)
+        tts_seconds += time.perf_counter() - tts_started
         if not audio.pcm:
             return
+        if first_audio_seconds is None:
+            first_audio_seconds = round(time.perf_counter() - started, 3)
         events.put(
             {
                 "type": "audio",
@@ -112,6 +129,20 @@ def stream_answer(conversation: Conversation, question: str, transcript: str | N
     def worker() -> None:
         try:
             result = conversation.ask(question, on_sentence=on_sentence)
+            log_answer(
+                settings,
+                result,
+                question=question,
+                channel=channel,
+                session_id=session_id,
+                transcript=transcript,
+                latency={
+                    "stt_seconds": stt_seconds,
+                    "tts_seconds": round(tts_seconds, 3),
+                    "first_audio_seconds": first_audio_seconds,
+                    "total_seconds": round(time.perf_counter() - started, 3),
+                },
+            )
             events.put(
                 {
                     "type": "done",
@@ -137,19 +168,45 @@ def stream_answer(conversation: Conversation, question: str, transcript: str | N
         yield json.dumps(item) + "\n"
 
 
-def collect_answer(conversation: Conversation, question: str, speak: bool) -> dict[str, Any]:
+def collect_answer(
+    conversation: Conversation,
+    question: str,
+    speak: bool,
+    session_id: str = "",
+) -> dict[str, Any]:
     settings = conversation.settings
     audio_parts: list[bytes] = []
+    started = time.perf_counter()
+    tts_seconds = 0.0
+    first_audio_seconds: float | None = None
 
     def on_sentence(sentence: str) -> None:
+        nonlocal tts_seconds, first_audio_seconds
         if not speak:
             return
+        tts_started = time.perf_counter()
         with TTS_LOCK:
             audio = synthesize_sentence(settings, sentence)
+        tts_seconds += time.perf_counter() - tts_started
         if audio.pcm:
+            if first_audio_seconds is None:
+                first_audio_seconds = round(time.perf_counter() - started, 3)
             audio_parts.append(wav_bytes(audio.pcm, audio.sample_rate))
 
     result = conversation.ask(question, on_sentence=on_sentence if speak else None)
+    log_answer(
+        settings,
+        result,
+        question=question,
+        channel="web-text",
+        session_id=session_id,
+        latency={
+            "stt_seconds": None,
+            "tts_seconds": round(tts_seconds, 3) if speak else None,
+            "first_audio_seconds": first_audio_seconds,
+            "total_seconds": round(time.perf_counter() - started, 3),
+        },
+    )
     payload: dict[str, Any] = {
         "answer": result.answer,
         "sources": unique_sources(result.sources),
@@ -193,7 +250,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             threading.Thread(target=warm, daemon=True).start()
         yield
 
-    app = FastAPI(title="Neutrotex local assistant", lifespan=lifespan)
+    app = FastAPI(title="Local company assistant", lifespan=lifespan)
     origins = list(settings.server.cors_origins) or ["*"]
     app.add_middleware(
         CORSMiddleware,
@@ -202,6 +259,13 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         allow_methods=["GET", "POST", "OPTIONS"],
         allow_headers=["*"],
     )
+
+    @app.get("/config")
+    def public_config() -> dict[str, str]:
+        return {
+            "name": settings.company.name,
+            "contact": settings.company.fallback_contact or settings.company.contact_email,
+        }
 
     @app.get("/health")
     def health() -> dict[str, Any]:
@@ -223,12 +287,22 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         if payload.stream and payload.speak:
             def generate() -> Iterator[str]:
                 with lock:
-                    yield from stream_answer(conversation, payload.question)
+                    yield from stream_answer(
+                        conversation,
+                        payload.question,
+                        channel="web-text",
+                        session_id=session_id,
+                    )
 
             return StreamingResponse(generate(), media_type="application/x-ndjson")
         with lock:
             try:
-                return collect_answer(conversation, payload.question, speak=payload.speak)
+                return collect_answer(
+                    conversation,
+                    payload.question,
+                    speak=payload.speak,
+                    session_id=session_id,
+                )
             except LlmError as exc:
                 raise HTTPException(status_code=503, detail=str(exc)) from exc
 
@@ -259,14 +333,37 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 started = time.perf_counter()
                 with STT_LOCK:
                     transcript = transcribe_audio(settings, temp_path)
-                logger.info("Transcribed voice question in %.2fs", time.perf_counter() - started)
+                stt_seconds = round(time.perf_counter() - started, 3)
+                logger.info("Transcribed voice question in %.2fs", stt_seconds)
                 if not transcript:
                     message = "I did not catch that. Please try again."
+                    log_query(
+                        settings,
+                        question="",
+                        answer=message,
+                        sources=[],
+                        channel="web-voice",
+                        session_id=session_key,
+                        transcript="",
+                        used_fallback=True,
+                        latency={
+                            "stt_seconds": stt_seconds,
+                            "total_seconds": round(time.perf_counter() - started, 3),
+                        },
+                    )
                     yield json.dumps({"type": "transcript", "text": ""}) + "\n"
                     yield json.dumps({"type": "done", "answer": message, "sources": [], "used_fallback": True}) + "\n"
                     return
                 with lock:
-                    yield from stream_answer(conversation, transcript, transcript=transcript)
+                    yield from stream_answer(
+                        conversation,
+                        transcript,
+                        transcript=transcript,
+                        channel="web-voice",
+                        session_id=session_key,
+                        stt_seconds=stt_seconds,
+                        started_at=started,
+                    )
             except Exception as exc:
                 logger.exception("Voice question failed")
                 yield json.dumps({"type": "error", "message": str(exc)}) + "\n"

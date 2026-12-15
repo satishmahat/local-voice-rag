@@ -79,7 +79,7 @@ h1 {
 
 .sources {
   display: block;
-  margin-top: 6px;
+  margin-top: 8px;
   font-family: "Segoe UI", sans-serif;
   font-size: 12px;
   color: var(--muted);

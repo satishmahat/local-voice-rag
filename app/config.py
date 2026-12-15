@@ -116,6 +116,17 @@ class TtsSettings:
 
 
 @dataclass(frozen=True)
+class LoggingSettings:
+    enabled: bool
+    filename: str
+
+
+@dataclass(frozen=True)
+class EvaluationSettings:
+    questions_file: str
+
+
+@dataclass(frozen=True)
 class ServerSettings:
     host: str
     port: int
@@ -138,6 +149,8 @@ class Settings:
     stt: SttSettings
     tts: TtsSettings
     server: ServerSettings
+    logging: LoggingSettings
+    evaluation: EvaluationSettings
     raw: dict[str, Any]
     project_root: Path
 
@@ -167,6 +180,8 @@ def load_settings(config_path: Path | None = None) -> Settings:
     stt_raw = raw.get("stt", {})
     tts_raw = raw.get("tts", {})
     server_raw = raw.get("server", {})
+    logging_raw = raw.get("logging", {})
+    evaluation_raw = raw.get("evaluation", {})
 
     phones = tuple(str(item) for item in company_raw.get("contact_phones", []))
     hosts = tuple(str(item).lower() for item in scrape_raw.get("allowed_hosts", []))
@@ -255,6 +270,13 @@ def load_settings(config_path: Path | None = None) -> Settings:
             length_scale=float(tts_raw.get("length_scale", 1.0)),
             sentence_silence_ms=int(tts_raw.get("sentence_silence_ms", 180)),
             piper_release=str(tts_raw.get("piper_release", "2023.11.14-2")),
+        ),
+        logging=LoggingSettings(
+            enabled=bool(logging_raw.get("enabled", True)),
+            filename=str(logging_raw.get("filename", "queries.jsonl")),
+        ),
+        evaluation=EvaluationSettings(
+            questions_file=str(evaluation_raw.get("questions_file", "eval/questions.yaml")),
         ),
         server=ServerSettings(
             host=str(server_raw.get("host", "127.0.0.1")),

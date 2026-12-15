@@ -13,6 +13,7 @@ import numpy as np
 from app.config import Settings, load_settings
 from app.llm import LlmError
 from app.qa import Conversation, fallback_message
+from app.query_log import log_answer
 from app.stt import record_microphone, transcribe_audio
 from app.tts import SpokenAudio, ensure_piper_runtime, ensure_voice, play_pcm, silence_bytes, synthesize_sentence, write_wav
 
@@ -73,7 +74,26 @@ def answer_with_voice(
 
     result = conversation.ask(question, on_token=on_token, on_sentence=on_sentence)
     print()
+    if result.sources:
+        print("Sources:")
+        seen: set[str] = set()
+        for chunk in result.sources:
+            if chunk.source in seen:
+                continue
+            seen.add(chunk.source)
+            print(f"  - {chunk.source}")
     write_wav(output_path, chunks, settings)
+    first_audio = None if first_audio_at is None else round(first_audio_at - started, 3)
+    log_answer(
+        settings,
+        result,
+        question=question,
+        channel="voice",
+        latency={
+            "first_audio_seconds": first_audio,
+            "total_seconds": round(time.perf_counter() - started, 3),
+        },
+    )
     return {
         "question": question,
         "answer": result.answer,

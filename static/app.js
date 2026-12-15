@@ -1,6 +1,7 @@
 (() => {
   const script = document.currentScript;
   const configuredBase =
+    window.ASSISTANT_API_BASE ||
     window.NEUTROTEX_API_BASE ||
     (script && script.dataset ? script.dataset.apiBase : "") ||
     "";
@@ -45,6 +46,7 @@
     if (sources && sources.length) {
       const sourceLine = document.createElement("span");
       sourceLine.className = "sources";
+      sourceLine.appendChild(document.createTextNode("Sources: "));
       sources.forEach((source, index) => {
         if (index) {
           sourceLine.appendChild(document.createTextNode(" · "));
@@ -268,4 +270,22 @@
   talkButton.addEventListener("pointerup", stopRecording);
   talkButton.addEventListener("pointercancel", stopRecording);
   talkButton.addEventListener("contextmenu", (event) => event.preventDefault());
+
+  fetch(apiUrl("/config"))
+    .then((response) => (response.ok ? response.json() : null))
+    .then((payload) => {
+      if (!payload || !payload.name) {
+        return;
+      }
+      const label = document.getElementById("company-name");
+      const lede = document.getElementById("company-lede");
+      if (label) {
+        label.textContent = payload.name;
+      }
+      if (lede) {
+        lede.textContent = `Hold the button to speak, or type a question. Answers come from ${payload.name} company information.`;
+      }
+      document.title = `${payload.name} Assistant`;
+    })
+    .catch(() => {});
 })();

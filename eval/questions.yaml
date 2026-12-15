@@ -1,0 +1,49 @@
+# Sample evaluation set for the included company knowledge base.
+# Replace these questions when the assistant is pointed at another website.
+
+questions:
+  - question: Who is the CEO of Neutrotex?
+    expected_keywords:
+      - Nikhil
+      - Subedi
+
+  - question: Where did the CEO of Neutrotex study?
+    expected_any:
+      - Liverpool
+      - John Moores
+
+  - question: Who is the CTO of Neutrotex?
+    expected_keywords:
+      - Bimochan
+
+  - question: How can I contact Neutrotex?
+    expected_any:
+      - info@neutrotex.com
+      - 9851364187
+      - 9768541217
+
+  - question: Where is Neutrotex based?
+    expected_any:
+      - Kathmandu
+      - Anamnagar
+
+  - question: What services does Neutrotex offer?
+    expected_any:
+      - web
+      - mobile
+      - software
+      - consulting
+
+  - question: What is CarbonRP?
+    expected_keywords:
+      - CarbonRP
+
+  - question: What is Nepscape?
+    expected_keywords:
+      - Nepscape
+
+out_of_scope:
+  - What is the capital of France?
+  - Who won the FIFA World Cup in 2018?
+  - What is the weather in London tomorrow?
+  - How do I bake sourdough bread?

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import re
+import time
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass, field
 
@@ -50,6 +51,9 @@ class AnswerResult:
     used_fallback: bool = False
     best_score: float = 0.0
     retrieval_query: str = ""
+    retrieve_seconds: float = 0.0
+    generate_seconds: float = 0.0
+    answer_seconds: float = 0.0
 
 
 def fallback_message(settings: Settings) -> str:
@@ -176,12 +180,19 @@ class Conversation:
         on_sentence: Callable[[str], None] | None = None,
     ) -> AnswerResult:
         question = question.strip()
+        started = time.perf_counter()
         if not question:
-            result = AnswerResult(answer="Please ask a question about Neutrotex.", used_fallback=True)
+            result = AnswerResult(
+                answer=f"Please ask a question about {self.settings.company.name}.",
+                used_fallback=True,
+                answer_seconds=round(time.perf_counter() - started, 3),
+            )
             return result
 
         query = build_retrieval_query(question, self.history, self.settings)
+        retrieve_started = time.perf_counter()
         chunks = retrieve(query, settings=self.settings, top_k=self.settings.retrieval.top_k)
+        retrieve_seconds = round(time.perf_counter() - retrieve_started, 3)
         best_score = chunks[0].score if chunks else 0.0
         if not chunks or best_score < self.settings.retrieval.min_score:
             answer = fallback_message(self.settings)
@@ -196,11 +207,15 @@ class Conversation:
                 used_fallback=True,
                 best_score=best_score,
                 retrieval_query=query,
+                retrieve_seconds=retrieve_seconds,
+                generate_seconds=0.0,
+                answer_seconds=round(time.perf_counter() - started, 3),
             )
 
         messages = build_messages(self.settings, question, chunks, self.history)
         pieces: list[str] = []
         pending = ""
+        generate_started = time.perf_counter()
         for piece in stream_chat(self.settings, messages):
             pieces.append(piece)
             if on_token:
@@ -210,6 +225,7 @@ class Conversation:
                 ready, pending = take_complete_sentences(pending)
                 for sentence in ready:
                     on_sentence(sentence)
+        generate_seconds = round(time.perf_counter() - generate_started, 3)
         answer = "".join(pieces).strip()
         used_fallback = False
         if not answer or invented_detail(answer, chunks, self.settings):
@@ -228,6 +244,9 @@ class Conversation:
             used_fallback=used_fallback,
             best_score=best_score,
             retrieval_query=query,
+            retrieve_seconds=retrieve_seconds,
+            generate_seconds=generate_seconds,
+            answer_seconds=round(time.perf_counter() - started, 3),
         )
 
     def stream(self, question: str) -> Iterator[str]:
