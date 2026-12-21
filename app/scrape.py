@@ -8,6 +8,7 @@ import re
 import time
 import xml.etree.ElementTree as ET
 from collections import deque
+from collections.abc import Callable
 from dataclasses import asdict, dataclass
 from typing import Any, Iterable
 from urllib.parse import parse_qsl, urlencode, urljoin, urlparse, urlunparse
@@ -482,7 +483,10 @@ def fetch_html(session: PoliteSession, url: str, settings: ScrapeSettings) -> tu
     return final_url, response.text
 
 
-def crawl_site(settings: Settings) -> list[PageDocument]:
+def crawl_site(
+    settings: Settings,
+    on_progress: Callable[[dict[str, Any]], None] | None = None,
+) -> list[PageDocument]:
     """Crawl allowed pages and return extracted documents."""
     scrape = settings.scrape
     session = PoliteSession(scrape)
@@ -505,6 +509,17 @@ def crawl_site(settings: Settings) -> list[PageDocument]:
         queued.add(normalized)
         queue.append(normalized)
 
+    if on_progress:
+        on_progress(
+            {
+                "stage": "crawl",
+                "message": "Checking the website and sitemap.",
+                "fetched": 0,
+                "extracted": 0,
+                "current_url": scrape.start_url,
+                "max_pages": scrape.max_pages,
+            }
+        )
     enqueue(scrape.start_url)
     for sitemap_url in discover_sitemap_urls(session, scrape):
         enqueue(sitemap_url)
@@ -519,6 +534,17 @@ def crawl_site(settings: Settings) -> list[PageDocument]:
         if url in visited:
             continue
         visited.add(url)
+        if on_progress:
+            on_progress(
+                {
+                    "stage": "crawl",
+                    "message": f"Reading {url}",
+                    "fetched": fetched_pages,
+                    "extracted": len(documents),
+                    "current_url": url,
+                    "max_pages": scrape.max_pages,
+                }
+            )
         fetched = fetch_html(session, url, scrape)
         if fetched is None:
             continue
@@ -561,6 +587,17 @@ def crawl_site(settings: Settings) -> list[PageDocument]:
             )
         )
         logger.info("Extracted %s (%s characters)", final_url, len(text))
+        if on_progress:
+            on_progress(
+                {
+                    "stage": "crawl",
+                    "message": f"Saved {title}",
+                    "fetched": fetched_pages,
+                    "extracted": len(documents),
+                    "current_url": final_url,
+                    "max_pages": scrape.max_pages,
+                }
+            )
 
     logger.info("Crawl finished with %s documents from %s fetched pages", len(documents), fetched_pages)
     return documents

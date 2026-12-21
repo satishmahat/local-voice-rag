@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Set up the assistant</title>
+  <link rel="stylesheet" href="/static/styles.css">
+</head>
+<body>
+  <main class="shell">
+    <header>
+      <p class="eyebrow">Local assistant</p>
+      <h1>Start from a company website</h1>
+      <p class="lede">Enter the website, build a local knowledge base, then ask questions by chat or voice. Answers come only from that site.</p>
+    </header>
+
+    <section id="current-site" class="panel" hidden>
+      <h2>Current website</h2>
+      <p id="current-summary"></p>
+      <div class="actions">
+        <a class="button-link" href="/">Open assistant</a>
+      </div>
+    </section>
+
+    <form id="setup-form" class="panel">
+      <h2>Website</h2>
+      <label for="site-url">Website URL</label>
+      <input id="site-url" name="url" type="text" autocomplete="url" placeholder="https://example.com" required>
+      <label for="company-name">Company name</label>
+      <input id="company-name" name="name" type="text" autocomplete="organization" placeholder="Company name">
+      <label for="contact">Contact for unanswered questions</label>
+      <input id="contact" name="contact" type="text" autocomplete="email" placeholder="info@example.com" required>
+      <button id="setup-button" type="submit">Build knowledge base</button>
+      <p id="setup-error" class="error" hidden></p>
+    </form>
+
+    <section id="progress-panel" class="panel" hidden>
+      <h2>Building</h2>
+      <p id="progress-message">Starting.</p>
+      <p id="progress-detail" class="hint"></p>
+    </section>
+
+    <section id="preview-panel" class="panel" hidden>
+      <h2>Extracted pages</h2>
+      <p class="hint">Check that the important pages were saved before opening the assistant.</p>
+      <div id="page-list" class="page-list"></div>
+
+      <h2>Optional extra files</h2>
+      <p class="hint">Add a .txt, .md, or .pdf file if some company information is not on the website.</p>
+      <form id="extra-form" class="extra-form">
+        <input id="extra-file" name="file" type="file" accept=".txt,.md,.pdf">
+        <button type="submit">Add file</button>
+      </form>
+      <p id="extra-list" class="hint"></p>
+      <button id="rebuild-button" type="button">Rebuild with extra files</button>
+
+      <h2>Try a question</h2>
+      <form id="test-form" class="text-form">
+        <input id="test-question" type="text" placeholder="Ask a question from the website">
+        <button type="submit">Test</button>
+      </form>
+      <p id="test-answer" class="test-answer" hidden></p>
+
+      <div class="actions">
+        <a class="button-link" href="/">Open assistant</a>
+      </div>
+    </section>
+  </main>
+  <script src="/static/setup.js"></script>
+</body>
+</html>

@@ -2,7 +2,7 @@
 
 A fully local, English voice assistant that answers questions from a company website. It runs on the computer, uses open models, and does not call paid APIs while answering.
 
-The included settings use Neutrotex as the sample company and `https://neutrotex.com/` as the sample website. The same project can answer from another company site after the settings are changed.
+Enter a company website in the setup page. The app crawls that site, builds a local knowledge base, and then answers by chat or voice from that content only. The checked-in sample settings still point at Neutrotex until a website is chosen in the setup page.
 
 ## Run it on your own computer
 
@@ -85,31 +85,40 @@ If `ollama` is not on PATH on Windows, use the installed executable:
 
 A larger model can be selected later by changing `llm.model` in `config.yaml`, for example to `qwen2.5:7b-instruct`, and pulling that model.
 
-### 5. Choose the company website
+### 5. Start the assistant
 
-All runtime settings live in `config.yaml`. The checked-in values are the Neutrotex sample.
+```powershell
+python -m app.server
+```
 
-To use another company:
+Open `http://127.0.0.1:8000/setup` in a browser.
 
-1. Set `company.name`, `company.contact_email`, and `company.fallback_contact`.
-2. Set `company.contact_phones` if the site lists phone numbers.
-3. Set `scrape.start_url` to the company homepage.
-4. Set `scrape.allowed_hosts` to that site's domain, with and without `www` if both are used.
-5. Set `scrape.sitemap_url` to the site's sitemap, usually the homepage URL plus `sitemap.xml`.
-6. Set `vector_store.collection_name` to a short name for that knowledge base.
-7. Update the sample questions in `eval/questions.yaml` so they match the new site.
+### 6. Enter the company website
 
-The crawler stays on the configured domain, respects `robots.txt`, waits between requests, and stops at `scrape.max_pages`.
+On the setup page:
 
-### 6. Build the knowledge base
+1. Enter the website URL.
+2. Enter the company name.
+3. Enter a contact email or phone number for questions the site does not answer.
+4. Press **Build knowledge base**.
+
+The crawler stays on that domain, respects `robots.txt`, waits between requests, and stops at `scrape.max_pages` in `config.yaml`. The page shows crawl progress, then the extracted pages. You can add a `.txt`, `.md`, or `.pdf` file if some company information is not on the website, rebuild, and try a test question.
+
+When the preview looks right, open the assistant. Type a question and press Ask, or hold **Hold to talk**, speak, and release. The page shows the conversation, the source URLs under each answer, a thinking indicator, and plays the spoken answer as sentences arrive.
+
+Use **Change website** to point the assistant at another site.
+
+The host and port come from `server.host` and `server.port` in `config.yaml`. Model names, crawl limits, and other runtime settings also stay in `config.yaml`.
+
+### 7. Optional command-line ingest
+
+The setup page is the normal way to choose a website. The command line still works:
 
 ```powershell
 python -m app.ingest
 ```
 
-This crawls the configured website, extracts page text, adds any `.txt`, `.md`, or `.pdf` files from `data/extra`, splits the text into chunks, embeds them, and stores them in `data/chroma`.
-
-Run the same command again after changing the company settings or the extra files. The collection is rebuilt, so chunks are not duplicated.
+This crawls the active website, extracts page text, adds extra files from `data/extra`, splits the text into chunks, embeds them, and stores them in `data/chroma`.
 
 To rebuild from the last saved crawl without visiting the site again:
 
@@ -117,21 +126,11 @@ To rebuild from the last saved crawl without visiting the site again:
 python -m app.ingest --from-cache
 ```
 
-### 7. Start the assistant
-
-```powershell
-python -m app.server
-```
-
-Open `http://127.0.0.1:8000/` in a browser. Type a question and press Ask, or hold **Hold to talk**, speak, and release. The page shows the conversation, the source URLs under each answer, a thinking indicator, and plays the spoken answer as sentences arrive.
-
-The host and port come from `server.host` and `server.port` in `config.yaml`.
-
 ### 8. Check the answers
 
-Use questions whose answers appear on the configured website. For the included sample, try "Who is the CEO?", "How can I contact the company?", and an unrelated question such as "What is the capital of France?". An unrelated question should say it does not know and suggest the configured contact address.
+Ask questions whose answers appear on the chosen website, then ask an unrelated question such as "What is the capital of France?". An unrelated question should say it does not know and suggest the contact entered during setup.
 
-Then run the evaluation script:
+The sample evaluation file still matches the Neutrotex sample site. Update `eval/questions.yaml` before running evaluation for another website:
 
 ```powershell
 python -m app.evaluate
@@ -220,7 +219,12 @@ The voice is `en_US-ljspeech-medium`, trained on public-domain LJSpeech recordin
 The API is:
 
 - `GET /health` reports whether the knowledge base and Ollama are available.
-- `GET /config` returns the configured company name and contact address.
+- `GET /config` returns the configured company name, contact, and website URL.
+- `GET /setup/status` reports the current website and build progress.
+- `POST /setup` starts a crawl from a website URL, company name, and contact.
+- `GET /setup/pages` lists extracted pages.
+- `POST /setup/extra` uploads an extra source file.
+- `POST /setup/rebuild` rebuilds the knowledge base from the last crawl and extra files.
 - `POST /ask` accepts JSON with `question`, optional `session_id`, `speak`, and `stream`.
 - `POST /ask-voice` accepts multipart audio and returns the transcript plus streamed sentence audio.
 - `POST /reingest` rebuilds the knowledge base. Add `?from_cache=true` to rebuild from the last crawl.
@@ -249,7 +253,7 @@ The script prints each result and writes `data/logs/evaluation.json`. It exits w
 ## Tests
 
 ```powershell
-python -m unittest tests.test_phase1 tests.test_phase2 tests.test_phase3 tests.test_phase4 tests.test_phase5
+python -m unittest tests.test_phase1 tests.test_phase2 tests.test_phase3 tests.test_phase4 tests.test_phase5 tests.test_setup
 ```
 
 ## Settings
@@ -268,7 +272,7 @@ All paths, crawl limits, model names, chunk sizes, retrieval settings, logging, 
 
 **Playwright reports a missing browser.** Run `python -m playwright install chromium`. Pages that already contain the main text do not need Playwright.
 
-**Retrieval says the knowledge base is missing.** Run `python -m app.ingest` and wait until it prints the indexed chunk count.
+**Retrieval says the knowledge base is missing.** Open `/setup`, enter the website, and build the knowledge base. You can also run `python -m app.ingest`.
 
 **A page is missing from the results.** Confirm it is linked from the site or listed in the sitemap, then raise `scrape.max_pages` in `config.yaml` if the crawl stops early.
 
@@ -292,10 +296,10 @@ All paths, crawl limits, model names, chunk sizes, retrieval settings, logging, 
 
 **The browser cannot use the microphone.** Open the page from `http://127.0.0.1:8000/`, allow microphone access, and hold the talk button. Typed questions work without a microphone.
 
-**The page loads but answers fail.** Check `GET /health`. If Ollama is down, start it. If the knowledge base is missing, run `python -m app.ingest`.
+**The page loads but answers fail.** Check `GET /health`. If Ollama is down, start it. If the knowledge base is missing, open `/setup` and build it from the website URL.
 
 **A later site cannot call the API.** Add that site's origin to `server.cors_origins` in `config.yaml`, restart the server, and set `window.ASSISTANT_API_BASE` on the embedding page.
 
-**The answers still describe the sample company.** Change the company and crawl settings in `config.yaml`, then run `python -m app.ingest` so the knowledge base is rebuilt from the new website.
+**The answers still describe the sample company.** Open `/setup`, enter the new website, and build the knowledge base again.
 
 **An evaluation case fails after a website change.** Update `eval/questions.yaml` with questions and keywords from the new company content, then run `python -m app.evaluate` again.

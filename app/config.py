@@ -162,7 +162,7 @@ def _as_path(value: str, root: Path) -> Path:
     return (root / path).resolve()
 
 
-def load_settings(config_path: Path | None = None) -> Settings:
+def load_settings(config_path: Path | None = None, use_workspace: bool = True) -> Settings:
     """Read config.yaml and return typed settings with resolved paths."""
     path = Path(config_path) if config_path else DEFAULT_CONFIG_PATH
     with path.open("r", encoding="utf-8") as handle:
@@ -187,7 +187,7 @@ def load_settings(config_path: Path | None = None) -> Settings:
     hosts = tuple(str(item).lower() for item in scrape_raw.get("allowed_hosts", []))
     extensions = tuple(str(item).lower() for item in scrape_raw.get("skip_extensions", []))
 
-    return Settings(
+    settings = Settings(
         company=CompanySettings(
             name=str(company_raw.get("name", "Neutrotex")),
             contact_email=str(company_raw.get("contact_email", "info@neutrotex.com")),
@@ -289,6 +289,11 @@ def load_settings(config_path: Path | None = None) -> Settings:
         raw=raw,
         project_root=root,
     )
+    if use_workspace:
+        from app.workspace import apply_workspace
+
+        return apply_workspace(settings)
+    return settings
 
 
 def resolve_device(preference: str) -> str:

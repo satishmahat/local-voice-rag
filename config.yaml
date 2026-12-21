@@ -1,7 +1,7 @@
 # All runtime settings for the local company assistant.
 # Paths are relative to the project root unless absolute.
 # The company block and crawl URLs below are the Neutrotex sample.
-# Change them to use this project with another company website.
+# The setup page can replace them with another website. The chosen site is saved in data/workspace.json.
 
 company:
   name: Neutrotex

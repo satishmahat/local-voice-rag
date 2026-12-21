@@ -10,6 +10,7 @@ import re
 import sys
 from dataclasses import dataclass
 from pathlib import Path
+from collections.abc import Callable
 from typing import Any, Iterable, Protocol
 
 from app.config import Settings, load_settings
@@ -356,24 +357,39 @@ def save_chunk_preview(settings: Settings, chunks: list[Chunk]) -> None:
             )
 
 
-def build_knowledge_base(settings: Settings, from_cache: bool = False) -> dict[str, int]:
+def build_knowledge_base(
+    settings: Settings,
+    from_cache: bool = False,
+    on_progress: Callable[[dict[str, Any]], None] | None = None,
+) -> dict[str, int]:
+    def report(stage: str, message: str, **extra: Any) -> None:
+        if on_progress:
+            payload = {"stage": stage, "message": message}
+            payload.update(extra)
+            on_progress(payload)
+
     if from_cache:
+        report("cache", "Loading the last saved website pages.")
         pages = load_raw_documents(settings)
         logger.info("Loaded %s cached website documents", len(pages))
     else:
-        pages = crawl_site(settings)
+        report("crawl", "Starting the website crawl.", fetched=0, extracted=0, max_pages=settings.scrape.max_pages)
+        pages = crawl_site(settings, on_progress=on_progress)
         if not pages:
             raise RuntimeError("Crawl produced no documents. The existing knowledge base was left unchanged.")
         save_raw_documents(settings, pages)
 
+    report("extras", "Adding extra source files.", pages=len(pages))
     extras = load_extra_sources(settings)
     documents = pages + extras
+    report("embed", "Building the knowledge base.", pages=len(pages), extra_files=len(extras))
     model = load_embedding_model(settings)
     chunks = build_chunks(documents, model.tokenizer, settings)
     if not chunks:
         raise RuntimeError("No chunks were produced. The existing knowledge base was left unchanged.")
 
     embeddings = embed_texts(model, [chunk.text for chunk in chunks], settings)
+    report("store", "Saving the knowledge base.", chunks=len(chunks))
     replace_collection(settings, chunks, embeddings)
     save_chunk_preview(settings, chunks)
     stats = {

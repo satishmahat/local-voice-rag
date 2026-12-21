@@ -29,7 +29,7 @@ def sample_chunk(text: str = "Nikhil Subedi is CEO and Founder.") -> RetrievedCh
 
 class Phase2Tests(unittest.TestCase):
     def setUp(self) -> None:
-        self.settings = load_settings()
+        self.settings = load_settings(use_workspace=False)
 
     def test_fallback_mentions_company_email(self) -> None:
         message = fallback_message(self.settings)

@@ -39,7 +39,7 @@ class UrlTests(unittest.TestCase):
         self.assertIsNone(normalize_url("mailto:info@neutrotex.com"))
 
     def test_blog_and_portfolio_are_included_by_default(self) -> None:
-        settings = load_settings()
+        settings = load_settings(use_workspace=False)
         self.assertFalse(should_skip_url("https://neutrotex.com/blog/registered-program-developer-nepal", settings.scrape))
         self.assertFalse(should_skip_url("https://neutrotex.com/portfolio/carbonrp", settings.scrape))
         self.assertTrue(should_skip_url("https://neutrotex.com/images/logo.png", settings.scrape))

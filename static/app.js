@@ -271,6 +271,15 @@
   talkButton.addEventListener("pointercancel", stopRecording);
   talkButton.addEventListener("contextmenu", (event) => event.preventDefault());
 
+  fetch(apiUrl("/health"))
+    .then((response) => (response.ok ? response.json() : null))
+    .then((payload) => {
+      if (payload && payload.knowledge_base === false) {
+        window.location.replace("/setup");
+      }
+    })
+    .catch(() => {});
+
   fetch(apiUrl("/config"))
     .then((response) => (response.ok ? response.json() : null))
     .then((payload) => {

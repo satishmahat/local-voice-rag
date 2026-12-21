@@ -100,6 +100,85 @@ h1 {
   gap: 8px;
 }
 
+.panel {
+  margin: 20px 0;
+  padding: 16px;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+}
+
+.panel h2 {
+  margin: 18px 0 8px;
+  font-size: 20px;
+}
+
+.panel h2:first-child {
+  margin-top: 0;
+}
+
+.panel label {
+  display: block;
+  margin: 12px 0 6px;
+  font-family: "Segoe UI", sans-serif;
+  font-size: 14px;
+}
+
+.panel input[type="text"],
+.panel input[type="file"] {
+  width: 100%;
+}
+
+.panel button,
+.button-link {
+  display: inline-block;
+  margin-top: 14px;
+  background: var(--accent);
+  color: white;
+  text-decoration: none;
+}
+
+.actions {
+  margin-top: 8px;
+}
+
+.page-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  max-height: 360px;
+  overflow: auto;
+}
+
+.page-card {
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: #fbfaf7;
+}
+
+.page-card a,
+.hint a {
+  color: var(--accent-dark);
+}
+
+.page-card p,
+.test-answer {
+  margin: 6px 0 0;
+  color: var(--muted);
+  line-height: 1.45;
+}
+
+.extra-form {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.error {
+  color: #8c3a2f;
+}
+
 input[type="text"] {
   flex: 1;
   min-width: 0;
@@ -157,7 +236,9 @@ input:disabled {
     font-size: 26px;
   }
 
-  .text-form {
+  .text-form,
+  .extra-form {
     flex-direction: column;
+    align-items: stretch;
   }
 }
