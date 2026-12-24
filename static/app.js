@@ -8,11 +8,16 @@
   const apiBase = String(configuredBase).replace(/\/$/, "");
 
   const transcript = document.getElementById("transcript");
+  const emptyState = document.getElementById("empty-state");
   const status = document.getElementById("status");
+  const agentState = document.getElementById("agent-state");
+  const runtimeModel = document.getElementById("runtime-model");
+  const runtimeKb = document.getElementById("runtime-kb");
   const form = document.getElementById("text-form");
   const questionInput = document.getElementById("question");
   const askButton = document.getElementById("ask-button");
   const talkButton = document.getElementById("talk-button");
+  const talkLabel = document.getElementById("talk-label");
 
   const sessionId =
     window.crypto && window.crypto.randomUUID
@@ -30,6 +35,20 @@
     return `${apiBase}${path}`;
   }
 
+  function setAgentState(state, label) {
+    if (!agentState) {
+      return;
+    }
+    agentState.dataset.state = state;
+    agentState.textContent = label;
+  }
+
+  function setTalkLabel(label) {
+    if (talkLabel) {
+      talkLabel.textContent = label;
+    }
+  }
+
   function setBusy(nextBusy, label) {
     busy = nextBusy;
     askButton.disabled = nextBusy;
@@ -37,12 +56,31 @@
     talkButton.disabled = nextBusy;
     status.hidden = !nextBusy;
     status.textContent = label || "Thinking...";
+    if (!nextBusy) {
+      setAgentState("idle", "Idle");
+    } else if ((label || "").toLowerCase().includes("speak")) {
+      setAgentState("speaking", "Speaking");
+    } else if ((label || "").toLowerCase().includes("listen")) {
+      setAgentState("listening", "Listening");
+    } else {
+      setAgentState("thinking", "Thinking");
+    }
   }
 
   function addMessage(role, text, sources) {
+    if (emptyState) {
+      emptyState.remove();
+    }
     const item = document.createElement("article");
     item.className = `message ${role}`;
-    item.textContent = text;
+    const roleLabel = document.createElement("span");
+    roleLabel.className = "role";
+    roleLabel.textContent = role === "user" ? "You" : "Agent";
+    const body = document.createElement("div");
+    body.className = "body";
+    body.textContent = text;
+    item.appendChild(roleLabel);
+    item.appendChild(body);
     if (sources && sources.length) {
       const sourceLine = document.createElement("span");
       sourceLine.className = "sources";
@@ -127,11 +165,15 @@
     await readEventStream(response, async (event) => {
       if (event.type === "transcript" && event.text) {
         addMessage("user", event.text);
+        if (pendingAssistant && pendingAssistant.isConnected) {
+          transcript.appendChild(pendingAssistant);
+        }
       }
       if (event.type === "audio" && event.wav_base64) {
         if (!heardAudio) {
           heardAudio = true;
           status.textContent = "Speaking...";
+          setAgentState("speaking", "Speaking");
         }
         playWav(decodeBase64(event.wav_base64));
       }
@@ -152,6 +194,8 @@
 
   async function askText(question) {
     addMessage("user", question);
+    const thinking = addMessage("assistant", "Searching the knowledge base...");
+    thinking.classList.add("thinking");
     setBusy(true, "Thinking...");
     try {
       const response = await fetch(apiUrl("/ask"), {
@@ -168,8 +212,9 @@
         const detail = await response.text();
         throw new Error(detail || "The question could not be answered.");
       }
-      await handleAnswerStream(response, null);
+      await handleAnswerStream(response, thinking);
     } catch (error) {
+      thinking.remove();
       addMessage("assistant", error.message || "Something went wrong.");
     } finally {
       setBusy(false);
@@ -177,6 +222,8 @@
   }
 
   async function askVoice(blob) {
+    const thinking = addMessage("assistant", "Listening to the question...");
+    thinking.classList.add("thinking");
     setBusy(true, "Thinking...");
     try {
       const body = new FormData();
@@ -191,8 +238,9 @@
         const detail = await response.text();
         throw new Error(detail || "The voice question could not be answered.");
       }
-      await handleAnswerStream(response, null);
+      await handleAnswerStream(response, thinking);
     } catch (error) {
+      thinking.remove();
       addMessage("assistant", error.message || "Something went wrong.");
     } finally {
       setBusy(false);
@@ -235,7 +283,8 @@
     };
     recorder.start();
     talkButton.classList.add("recording");
-    talkButton.textContent = "Listening...";
+    setTalkLabel("Listening...");
+    setAgentState("listening", "Listening");
   }
 
   function stopRecording() {
@@ -245,7 +294,10 @@
     const active = recorder;
     recorder = null;
     talkButton.classList.remove("recording");
-    talkButton.textContent = "Hold to talk";
+    setTalkLabel("Hold to talk");
+    if (!busy) {
+      setAgentState("idle", "Idle");
+    }
     active.onstop = () => {
       if (mediaStream) {
         mediaStream.getTracks().forEach((track) => track.stop());
@@ -274,9 +326,29 @@
   fetch(apiUrl("/health"))
     .then((response) => (response.ok ? response.json() : null))
     .then((payload) => {
-      if (payload && payload.knowledge_base === false) {
-        window.location.replace("/setup");
+      if (!payload) {
+        return;
       }
+      if (payload.knowledge_base === false) {
+        window.location.replace("/setup");
+        return;
+      }
+      if (runtimeModel) {
+        runtimeModel.textContent = payload.model ? payload.model : "Local model";
+      }
+      if (!payload.ollama) {
+        setAgentState("error", "Model offline");
+      }
+    })
+    .catch(() => {});
+
+  fetch(apiUrl("/setup/status"))
+    .then((response) => (response.ok ? response.json() : null))
+    .then((payload) => {
+      if (!payload || !runtimeKb) {
+        return;
+      }
+      runtimeKb.textContent = `${payload.pages || 0} pages · ${payload.chunks || 0} chunks`;
     })
     .catch(() => {});
 

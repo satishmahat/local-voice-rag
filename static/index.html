@@ -6,28 +6,59 @@
   <title>Company Assistant</title>
   <link rel="stylesheet" href="/static/styles.css">
 </head>
-<body>
-  <main class="shell">
-    <header>
-      <p class="eyebrow" id="company-name">Company</p>
-      <h1>Ask about the company</h1>
-      <p class="lede" id="company-lede">Hold the button to speak, or type a question. Answers come from the company information loaded for this assistant.</p>
-      <p class="hint"><a href="/setup">Change website</a></p>
+<body class="console">
+  <div class="ambient" aria-hidden="true"></div>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="brand">
+        <span class="mark" aria-hidden="true"></span>
+        <div>
+          <p class="eyebrow" id="company-name">Company</p>
+          <h1>Site agent</h1>
+        </div>
+      </div>
+      <div class="topbar-meta">
+        <p id="agent-state" class="state-pill" data-state="idle">Idle</p>
+        <a class="ghost-link" href="/setup">Change website</a>
+      </div>
     </header>
 
-    <section id="transcript" class="transcript" aria-live="polite"></section>
+    <div class="telemetry" aria-label="Agent runtime">
+      <span>Local runtime</span>
+      <span id="runtime-model">Model loading</span>
+      <span id="runtime-kb">Knowledge base</span>
+    </div>
 
-    <p id="status" class="status" hidden>Thinking...</p>
+    <p class="lede" id="company-lede">Ask by voice or text. Answers come only from the indexed company website.</p>
 
-    <form id="text-form" class="text-form">
-      <label class="sr-only" for="question">Question</label>
-      <input id="question" name="question" type="text" autocomplete="off" placeholder="Type a question">
-      <button id="ask-button" type="submit">Ask</button>
-    </form>
+    <section class="stage">
+      <div class="stage-head">
+        <p class="panel-kicker">Conversation</p>
+        <p class="hint">Retrieve · ground · reply</p>
+      </div>
+      <section id="transcript" class="transcript" aria-live="polite">
+        <div id="empty-state" class="empty-state">
+          <span class="orb" aria-hidden="true"></span>
+          <h2>Agent standing by</h2>
+          <p>Ask a question from the company site. If the answer is not in the indexed pages, the agent will say it does not know.</p>
+        </div>
+      </section>
+    </section>
 
-    <button id="talk-button" class="talk" type="button">Hold to talk</button>
-    <p class="hint">Release the button when you finish speaking.</p>
-  </main>
+    <div class="composer">
+      <p id="status" class="status" hidden>Thinking...</p>
+      <form id="text-form" class="text-form">
+        <label class="sr-only" for="question">Question</label>
+        <input id="question" name="question" type="text" autocomplete="off" placeholder="Ask the site agent">
+        <button id="ask-button" type="submit">Send</button>
+      </form>
+      <button id="talk-button" class="talk" type="button">
+        <span class="talk-dot" aria-hidden="true"></span>
+        <span id="talk-label">Hold to talk</span>
+      </button>
+      <p class="hint">Release the button when you finish speaking.</p>
+    </div>
+  </div>
   <script src="/static/app.js"></script>
 </body>
 </html>

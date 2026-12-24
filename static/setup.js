@@ -17,6 +17,8 @@
   const progressPanel = document.getElementById("progress-panel");
   const progressMessage = document.getElementById("progress-message");
   const progressDetail = document.getElementById("progress-detail");
+  const progressBar = document.getElementById("progress-bar");
+  const steps = Array.from(document.querySelectorAll(".step"));
   const previewPanel = document.getElementById("preview-panel");
   const pageList = document.getElementById("page-list");
   const extraForm = document.getElementById("extra-form");
@@ -26,6 +28,7 @@
   const testForm = document.getElementById("test-form");
   const testQuestion = document.getElementById("test-question");
   const testAnswer = document.getElementById("test-answer");
+  const setupState = document.getElementById("setup-state");
 
   function apiUrl(path) {
     return `${apiBase}${path}`;
@@ -74,6 +77,41 @@
     extraList.textContent = files && files.length ? `Added files: ${files.join(", ")}` : "No extra files yet.";
   }
 
+  function setSetupState(state, label) {
+    if (!setupState) {
+      return;
+    }
+    setupState.dataset.state = state;
+    setupState.textContent = label;
+  }
+
+  function setStep(active) {
+    const order = ["connect", "crawl", "verify"];
+    const activeIndex = order.indexOf(active);
+    steps.forEach((step) => {
+      const index = order.indexOf(step.dataset.step);
+      step.classList.toggle("is-active", index === activeIndex);
+      step.classList.toggle("is-done", index < activeIndex);
+    });
+  }
+
+  function setProgress(job) {
+    if (!progressBar) {
+      return;
+    }
+    const maxPages = Number(job.max_pages || 0);
+    const fetched = Number(job.fetched || 0);
+    let width = 8;
+    if (job.stage === "embed" || job.stage === "store" || job.stage === "extras") {
+      width = 82;
+    } else if (job.status === "done") {
+      width = 100;
+    } else if (maxPages > 0) {
+      width = Math.max(8, Math.min(78, Math.round((fetched / maxPages) * 78)));
+    }
+    progressBar.style.width = `${width}%`;
+  }
+
   async function loadPages() {
     const payload = await readJson(await fetch(apiUrl("/setup/pages")));
     renderPages(payload.pages || []);
@@ -88,10 +126,18 @@
       currentSummary.textContent = `${status.name} · ${status.url} · ${status.pages} pages · ${status.chunks} chunks`;
       previewPanel.hidden = false;
       renderExtras(status.extra_files || []);
+      setStep("verify");
+      setSetupState("idle", "Ready");
+    } else {
+      setStep("connect");
+      setSetupState("idle", "Idle");
     }
     const job = status.job || {};
     if (job.status === "running") {
       progressPanel.hidden = false;
+      setStep("crawl");
+      setSetupState("crawling", "Crawling");
+      setProgress(job);
       progressMessage.textContent = job.message || "Working...";
       const fetched = job.fetched || 0;
       const extracted = job.extracted || 0;
@@ -105,10 +151,14 @@
       rebuildButton.disabled = false;
       if (job.status === "error") {
         progressPanel.hidden = false;
+        setSetupState("error", "Failed");
         progressMessage.textContent = job.message || "The build failed.";
         progressDetail.textContent = "";
       } else if (job.status === "done") {
         progressPanel.hidden = false;
+        setStep("verify");
+        setSetupState("idle", "Ready");
+        setProgress(job);
         progressMessage.textContent = "Knowledge base ready.";
         const stats = job.stats || {};
         progressDetail.textContent = `${stats.pages || status.pages || 0} pages, ${stats.chunks || status.chunks || 0} chunks.`;
@@ -143,6 +193,9 @@
     showError("");
     setupButton.disabled = true;
     progressPanel.hidden = false;
+    setStep("crawl");
+    setSetupState("crawling", "Crawling");
+    setProgress({ status: "running", stage: "crawl", fetched: 0, max_pages: 100 });
     progressMessage.textContent = "Starting the website crawl.";
     try {
       await readJson(
@@ -161,6 +214,8 @@
       showError(error.message || "The website could not be set up.");
       progressPanel.hidden = true;
       setupButton.disabled = false;
+      setStep(currentSite.hidden ? "connect" : "verify");
+      setSetupState("error", "Failed");
     }
   });
 
@@ -188,11 +243,14 @@
   rebuildButton.addEventListener("click", async () => {
     showError("");
     progressPanel.hidden = false;
+    setStep("crawl");
+    setSetupState("crawling", "Crawling");
     try {
       await readJson(await fetch(apiUrl("/setup/rebuild"), { method: "POST" }));
       await pollUntilIdle();
     } catch (error) {
       showError(error.message || "The knowledge base could not be rebuilt.");
+      setSetupState("error", "Failed");
     }
   });
 

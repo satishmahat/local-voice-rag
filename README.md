@@ -4,6 +4,26 @@ A fully local, English voice assistant that answers questions from a company web
 
 Enter a company website in the setup page. The app crawls that site, builds a local knowledge base, and then answers by chat or voice from that content only. The checked-in sample settings still point at Neutrotex until a website is chosen in the setup page.
 
+## Screenshots
+
+These screenshots use the included sample website.
+
+### Setup
+
+![Setup page for choosing a company website](docs/screenshots/setup-overview.png)
+
+The setup page takes a website URL, company name, and contact, then builds a local knowledge base.
+
+![Extracted pages and extra source files](docs/screenshots/setup-pages.png)
+
+![Setup test question answered from the indexed pages](docs/screenshots/setup-test.png)
+
+### Assistant
+
+![Assistant ready for a typed or spoken question](docs/screenshots/assistant.png)
+
+![Assistant answer with source URLs](docs/screenshots/assistant-answer.png)
+
 ## Run it on your own computer
 
 These steps set the assistant up from a copy of this project folder.
@@ -104,7 +124,7 @@ On the setup page:
 
 The crawler stays on that domain, respects `robots.txt`, waits between requests, and stops at `scrape.max_pages` in `config.yaml`. The page shows crawl progress, then the extracted pages. You can add a `.txt`, `.md`, or `.pdf` file if some company information is not on the website, rebuild, and try a test question.
 
-When the preview looks right, open the assistant. Type a question and press Ask, or hold **Hold to talk**, speak, and release. The page shows the conversation, the source URLs under each answer, a thinking indicator, and plays the spoken answer as sentences arrive.
+When the preview looks right, open the assistant. Type a question and press **Send**, or hold **Hold to talk**, speak, and release. The page shows the conversation, the source URLs under each answer, a thinking indicator, and plays the spoken answer as sentences arrive.
 
 Use **Change website** to point the assistant at another site.
 
